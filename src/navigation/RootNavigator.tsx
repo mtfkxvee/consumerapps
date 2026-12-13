@@ -11,6 +11,9 @@ import { HomeScreen } from "../screens/HomeScreen";
 import { OnboardingScreen } from "../screens/OnboardingScreen";
 import { CatalogScreen } from "../screens/CatalogScreen";
 import { SearchScreen } from "../screens/SearchScreen";
+import { SearchOverlayScreen } from "../screens/SearchOverlayScreen";
+import { BlurTargetView } from "expo-blur";
+import { appBlurTarget } from "../lib/blurTarget";
 import { PromoScreen } from "../screens/PromoScreen";
 import { ProductDetailScreen } from "../screens/ProductDetailScreen";
 import { CartScreen } from "../screens/CartScreen";
@@ -115,25 +118,28 @@ function PromoStackNavigator() {
 }
 
 function MainTabs() {
+  // Wrapped so full-screen overlays (the search) can frost it on Android.
   return (
-    <Tab.Navigator
-      tabBarPosition="bottom"
-      tabBar={(props) => <FloatingTabBar {...props} />}
-      // Whole-screen swipe-to-change-tab conflicted with horizontal content
-      // inside a tab (the promo banner carousel especially) — a swipe meant
-      // to scroll the banner kept getting captured as a tab switch instead,
-      // landing on Akun since Promo sits right before it. Kept swipe-to-
-      // switch enabled (still handy for the rest of the screen) — the
-      // banner carousels themselves toggle this off for the duration of a
-      // touch on them (see HomeScreen/PromoScreen) so they win that gesture.
-      screenOptions={{ swipeEnabled: true, animationEnabled: true }}
-    >
-      <Tab.Screen name="HomeTab" component={HomeStackNavigator} options={{ title: "Beranda" }} />
-      <Tab.Screen name="CatalogTab" component={CatalogStackNavigator} options={{ title: "Katalog" }} />
-      <Tab.Screen name="SearchTab" component={SearchStackNavigator} options={{ title: "Cari" }} />
-      <Tab.Screen name="PromoTab" component={PromoStackNavigator} options={{ title: "Promo" }} />
-      <Tab.Screen name="AccountTab" component={AccountScreen} options={{ title: "Akun" }} />
-    </Tab.Navigator>
+    <BlurTargetView ref={appBlurTarget} style={{ flex: 1 }}>
+      <Tab.Navigator
+        tabBarPosition="bottom"
+        tabBar={(props) => <FloatingTabBar {...props} />}
+        // Whole-screen swipe-to-change-tab conflicted with horizontal content
+        // inside a tab (the promo banner carousel especially) — a swipe meant
+        // to scroll the banner kept getting captured as a tab switch instead,
+        // landing on Akun since Promo sits right before it. Kept swipe-to-
+        // switch enabled (still handy for the rest of the screen) — the
+        // banner carousels themselves toggle this off for the duration of a
+        // touch on them (see HomeScreen/PromoScreen) so they win that gesture.
+        screenOptions={{ swipeEnabled: true, animationEnabled: true }}
+      >
+        <Tab.Screen name="HomeTab" component={HomeStackNavigator} options={{ title: "Beranda" }} />
+        <Tab.Screen name="CatalogTab" component={CatalogStackNavigator} options={{ title: "Katalog" }} />
+        <Tab.Screen name="SearchTab" component={SearchStackNavigator} options={{ title: "Cari" }} />
+        <Tab.Screen name="PromoTab" component={PromoStackNavigator} options={{ title: "Promo" }} />
+        <Tab.Screen name="AccountTab" component={AccountScreen} options={{ title: "Akun" }} />
+      </Tab.Navigator>
+    </BlurTargetView>
   );
 }
 
@@ -221,8 +227,10 @@ export function RootNavigator() {
         />
         <RootStack.Screen
           name="SearchOverlay"
-          component={SearchScreen}
-          options={{ animation: "fade_from_bottom", animationDuration: 220 }}
+          component={SearchOverlayScreen}
+          // Transparent, so the screen it was opened from shows (frosted)
+          // behind it.
+          options={{ presentation: "transparentModal", animation: "fade", animationDuration: 200 }}
         />
         <RootStack.Screen
           name="ProductDetail"

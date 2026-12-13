@@ -4,7 +4,6 @@ import { Ionicons } from "@expo/vector-icons";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useNavigation, useRoute, type ParamListBase } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Screen } from "../components/Screen";
 import { ProductCard } from "../components/ProductCard";
 import { ProductCardSkeleton } from "../components/ProductCardSkeleton";
@@ -42,15 +41,12 @@ const SORT_OPTIONS = [
 // How long typing has to pause before the results refresh.
 const SEARCH_DEBOUNCE_MS = 300;
 
-// Shown two ways: full-screen over everything as "SearchOverlay" (what
-// Beranda's search bar and the tab bar's Cari button open), and as the
-// Search tab itself if reached by swiping between tabs.
+// The Search tab, reached by swiping between tabs. Tapping Cari (tab bar)
+// or Beranda's search bar opens SearchOverlayScreen instead.
 export function SearchScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<ParamListBase>>();
   const route = useRoute();
   const params = route.params as { q?: string } | undefined;
-  const isOverlay = route.name === "SearchOverlay";
-  const insets = useSafeAreaInsets();
   const { add } = useCart();
   const { selectedOutlet, outletsLoading } = useOutlet();
   const tabBarSpace = useTabBarSpace();
@@ -73,25 +69,6 @@ export function SearchScreen() {
     return () => clearTimeout(timer);
   }, [query, searchTerm]);
 
-  // Full-screen: the keyboard comes up as soon as the screen has faded in
-  // (opening it mid-animation makes the transition stutter on Android).
-  useEffect(() => {
-    if (!isOverlay) return;
-    let focused = false;
-    const focus = () => {
-      if (focused) return;
-      focused = true;
-      inputRef.current?.focus();
-    };
-    const unsubscribe = navigation.addListener("transitionEnd", (e) => {
-      if (!e.data.closing) focus();
-    });
-    const fallback = setTimeout(focus, 450);
-    return () => {
-      unsubscribe();
-      clearTimeout(fallback);
-    };
-  }, [isOverlay, navigation]);
 
   // The Search tab stays mounted once visited, so arriving here again from
   // Beranda's search bar (a new navigation with a different `q`) wouldn't
@@ -156,23 +133,13 @@ export function SearchScreen() {
       .filter((p) => (seen.has(p.id) ? false : (seen.add(p.id), true)));
   }, [data]);
   const isBrowsing = searchTerm.trim().length > 0 || department.length > 0;
-  const listBottomSpace = isOverlay ? insets.bottom + spacing.lg : tabBarSpace;
+
   const activeFilterCount = (department ? 1 : 0) + (sort !== "relevance" ? 1 : 0);
 
   return (
     <Screen>
       <View style={styles.header}>
         <View style={styles.headerRow}>
-          {isOverlay && (
-            <Pressable
-              style={styles.backButton}
-              onPress={() => navigation.goBack()}
-              accessibilityRole="button"
-              accessibilityLabel="Tutup pencarian"
-            >
-              <Ionicons name="arrow-back" size={22} color={colors.onSurface} />
-            </Pressable>
-          )}
           <Pressable style={[styles.searchRow, { flex: 1 }]} onPress={() => inputRef.current?.focus()}>
             <Ionicons name="search" size={18} color={colors.onSurfaceVariant} />
             <TextInput
@@ -181,7 +148,7 @@ export function SearchScreen() {
               placeholder="Cari yang kamu butuhkan..."
               placeholderTextColor={colors.onSurfaceVariant}
               value={query}
-              autoFocus={!isOverlay}
+              autoFocus
               autoCorrect={false}
               returnKeyType="search"
               onChangeText={setQuery}
@@ -237,7 +204,7 @@ export function SearchScreen() {
         key="grid"
         numColumns={2}
         keyExtractor={(p) => p.id}
-        contentContainerStyle={[styles.list, { paddingBottom: listBottomSpace }]}
+        contentContainerStyle={[styles.list, { paddingBottom: tabBarSpace }]}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         columnWrapperStyle={{ gap: spacing.sm }}
@@ -437,7 +404,6 @@ const styles = StyleSheet.create({
     height: 48,
   },
   searchInput: { flex: 1, height: "100%", color: colors.onSurface, fontSize: 15 },
-  backButton: { width: 40, height: 48, alignItems: "center", justifyContent: "center", marginLeft: -spacing.xs },
   iconButton: { width: 36, height: 44, alignItems: "center", justifyContent: "center" },
   filterBadge: {
     position: "absolute",
