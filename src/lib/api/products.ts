@@ -1,5 +1,6 @@
 import { apiRequest, isApiConfigured, isNetworkError, resolveImageUrl } from "./client";
 import { mockItemGroups, mockPromoBanners, mockPromoProducts, mockProducts } from "../mock-data";
+import { isFmcgItemGroup } from "../fmcg";
 import type {
   ItemGroup,
   Product,
@@ -12,6 +13,17 @@ import type {
 
 function withResolvedImage<T extends { image: string }>(item: T): T {
   return { ...item, image: resolveImageUrl(item.image) };
+}
+
+// Product lists are always scoped to an FMCG outlet's stock: without a
+// warehouse the server would return every store's items, fashion included.
+// Lists stay disabled until an outlet is known; this also covers a manual
+// refetch (pull-to-refresh) that runs regardless of `enabled`.
+export const EMPTY_PAGE: ProductPage = { products: [], total: 0 };
+
+export async function getFmcgProducts(query: ProductQuery): Promise<ProductPage> {
+  if (isApiConfigured() && !query.warehouse) return EMPTY_PAGE;
+  return getProducts(query);
 }
 
 export async function getProducts(query: ProductQuery): Promise<ProductPage> {
@@ -55,15 +67,21 @@ export async function getProductById(id: string, warehouse?: string): Promise<Pr
   return product ? withResolvedImage(product) : null;
 }
 
+// At the top level only the FMCG departments are offered (see ../fmcg);
+// their own sub-categories are all FMCG, so deeper levels pass through.
 export async function getItemGroupChildren(parent?: string): Promise<ItemGroup[]> {
-  if (!isApiConfigured()) {
-    return parent ? [] : mockItemGroups;
-  }
-  return apiRequest<ItemGroup[]>("/api/mobile/item-groups", { params: { parent } });
+  const groups = !isApiConfigured()
+    ? parent
+      ? []
+      : mockItemGroups
+    : await apiRequest<ItemGroup[]>("/api/mobile/item-groups", { params: { parent } });
+  return parent ? groups : groups.filter((g) => isFmcgItemGroup(g.name));
 }
 
 export async function getPromoProducts(warehouse?: string): Promise<PromoProduct[]> {
   if (!isApiConfigured()) return mockPromoProducts;
+  // Same rule as getFmcgProducts: never the all-stores promo list.
+  if (!warehouse) return [];
   const products = await apiRequest<PromoProduct[]>("/api/mobile/promo-products", {
     params: { warehouse },
   });

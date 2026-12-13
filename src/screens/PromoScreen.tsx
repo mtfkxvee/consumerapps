@@ -1,5 +1,5 @@
-import { useWindowDimensions } from "react-native";
-import { FlatList, RefreshControl, StyleSheet, View } from "react-native";
+import { useWindowDimensions , FlatList, RefreshControl, StyleSheet, View } from "react-native";
+
 import { useQuery } from "@tanstack/react-query";
 import { Ionicons } from "@expo/vector-icons";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";

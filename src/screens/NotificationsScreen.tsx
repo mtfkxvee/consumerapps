@@ -114,6 +114,12 @@ export function NotificationsScreen() {
     queryFn: () => getMyPesanan(),
   });
 
+  // Everything shown here counts as read — this is what clears the dot on
+  // the home screen's bell (see useUnreadNotifications).
+  useEffect(() => {
+    if (pesanan?.length) addKeys(SEEN_KEY, pesanan.map(notificationKey));
+  }, [pesanan]);
+
   const items = [...(pesanan ?? [])]
     .sort((a, b) => (a.date < b.date ? 1 : -1))
     .map(toNotification)

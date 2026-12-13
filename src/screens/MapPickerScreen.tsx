@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { WebView } from "react-native-webview";
 import * as Location from "expo-location";
-import { useNavigation, useRoute } from "@react-navigation/native";
+import { StackActions, useNavigation, useRoute } from "@react-navigation/native";
 import { Ionicons } from "@expo/vector-icons";
 import { Text } from "../components/Text";
 import { Pressable } from "../components/Pressable";
@@ -16,7 +16,7 @@ const DEFAULT_LNG = 108.2207;
 type RouteParams = {
   initialLat?: number | null;
   initialLng?: number | null;
-  onSelect: (lat: number, lng: number) => void;
+  returnTo: "Checkout" | "EditProfile";
 };
 
 // A free (OpenStreetMap/Leaflet, no API key) map picker rendered inside a
@@ -71,7 +71,7 @@ function buildHtml(lat: number, lng: number): string {
 export function MapPickerScreen() {
   const navigation = useNavigation();
   const route = useRoute();
-  const { initialLat, initialLng, onSelect } = route.params as RouteParams;
+  const { initialLat, initialLng, returnTo } = route.params as RouteParams;
   const hasSavedPin = initialLat != null && initialLng != null;
 
   const webviewRef = useRef<WebView>(null);
@@ -135,8 +135,11 @@ export function MapPickerScreen() {
   };
 
   const confirm = () => {
-    onSelect(center.lat, center.lng);
-    navigation.goBack();
+    // popTo + merge returns to the opener (removing this modal) and adds the
+    // point to its params without wiping the ones it already had.
+    navigation.dispatch(
+      StackActions.popTo(returnTo, { pickedLocation: { lat: center.lat, lng: center.lng } }, { merge: true }),
+    );
   };
 
   if (!resolvedCenter) {

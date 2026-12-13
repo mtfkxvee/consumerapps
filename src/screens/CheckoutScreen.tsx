@@ -12,6 +12,7 @@ import { colors, fonts, radius, spacing, typography } from "../theme/colors";
 import { formatIDR } from "../lib/format";
 import { useCart } from "../state/CartContext";
 import { useAuth } from "../state/AuthContext";
+import { usePickedLocation } from "../hooks/usePickedLocation";
 import { useOutlet } from "../state/OutletContext";
 import { getRoadDistancesKm } from "../lib/api/routing";
 import { createOrder } from "../lib/api/orders";
@@ -118,9 +119,10 @@ export function CheckoutScreen() {
     (navigation.navigate as (name: string, params?: object) => void)("MapPicker", {
       initialLat: coords?.lat,
       initialLng: coords?.lng,
-      onSelect: (lat: number, lng: number) => setCoords({ lat, lng }),
+      returnTo: "Checkout",
     });
   };
+  usePickedLocation((point) => setCoords(point));
 
   const sendToWhatsapp = (note: string) => {
     const lines = selectedItems

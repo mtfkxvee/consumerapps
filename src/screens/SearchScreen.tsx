@@ -13,7 +13,7 @@ import { colors, fonts, radius, spacing, typography } from "../theme/colors";
 import { useCart } from "../state/CartContext";
 import { useOutlet } from "../state/OutletContext";
 import { useTabBarSpace } from "../hooks/useTabBarSpace";
-import { getItemGroupChildren, getProducts } from "../lib/api/products";
+import { getFmcgProducts, getItemGroupChildren } from "../lib/api/products";
 import { addSearchTerm, clearSearchHistory, getSearchHistory, removeSearchTerm } from "../lib/searchHistory";
 import type { SearchStackParamList } from "../navigation/types";
 import type { ProductQuery } from "../lib/types";
@@ -42,7 +42,7 @@ type Props = NativeStackScreenProps<SearchStackParamList, "Search">;
 
 export function SearchScreen({ navigation, route }: Props) {
   const { add } = useCart();
-  const { selectedOutlet } = useOutlet();
+  const { selectedOutlet, outletsLoading } = useOutlet();
   const tabBarSpace = useTabBarSpace();
   const [query, setQuery] = useState(route.params?.q ?? "");
   const [department, setDepartment] = useState("");
@@ -63,7 +63,7 @@ export function SearchScreen({ navigation, route }: Props) {
       setQuery(route.params.q);
       if (route.params.q.trim()) addSearchTerm(route.params.q.trim()).then(setHistory);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [route.params?.q]);
 
   const runSearch = (term: string) => {
@@ -73,7 +73,7 @@ export function SearchScreen({ navigation, route }: Props) {
   };
 
   const { data: departments } = useQuery({
-    queryKey: ["item-groups", "root"],
+    queryKey: ["item-groups", "root-fmcg"],
     queryFn: () => getItemGroupChildren(),
     staleTime: 10 * 60_000,
   });
@@ -101,10 +101,10 @@ export function SearchScreen({ navigation, route }: Props) {
   } = useInfiniteQuery({
     queryKey: ["products-infinite", "search", productQuery],
     initialPageParam: 1,
-    queryFn: ({ pageParam }) => getProducts({ ...productQuery, page: pageParam }),
+    queryFn: ({ pageParam }) => getFmcgProducts({ ...productQuery, page: pageParam }),
     getNextPageParam: (last, pages) =>
       pages.length * PAGE_SIZE < last.total ? pages.length + 1 : undefined,
-    enabled: query.length > 0 || department.length > 0,
+    enabled: !!productQuery.warehouse && (query.length > 0 || department.length > 0),
   });
 
   // The same product can land on two pages if stock shifts while scrolling.
@@ -152,7 +152,7 @@ export function SearchScreen({ navigation, route }: Props) {
             <Text style={styles.errorText}>Gagal memuat produk. Ketuk untuk coba lagi.</Text>
           </Pressable>
         </View>
-      ) : isBrowsing && isLoading ? (
+      ) : isBrowsing && (isLoading || outletsLoading) ? (
         <View style={[styles.list, styles.grid]}>
           {Array.from({ length: 6 }).map((_, i) => (
             <View key={i} style={styles.gridItem}>

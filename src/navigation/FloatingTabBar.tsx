@@ -39,7 +39,7 @@ export function FloatingTabBar({ state, navigation }: MaterialTopTabBarProps) {
       speed: 16,
       bounciness: 6,
     }).start();
-  }, [state.index]);
+  }, [slide, state.index]);
 
   return (
     <View style={[styles.wrap, { bottom: Math.max(insets.bottom, spacing.sm) + spacing.xs }]}>

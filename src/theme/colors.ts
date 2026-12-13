@@ -1,4 +1,4 @@
-// X-SHA design system — Heritage of Tasikmalaya, violet palette.
+// X-SHA design system — XTRAORDINARY SHOPPING AMBIENCE, violet palette.
 // Hex approximations of the web app's oklch tokens (src/styles.css in xsha-app).
 export const colors = {
   background: "#F8F7FA",

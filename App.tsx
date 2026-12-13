@@ -34,21 +34,21 @@ export default function App() {
   // italic in the family — the index re-exports all ~30 font files, and
   // static analysis can't tree-shake require() calls inside it.
   const [fontsLoaded, fontError] = useFonts({
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
+     
     [fonts.body.regular]: require("@expo-google-fonts/plus-jakarta-sans/400Regular/PlusJakartaSans_400Regular.ttf"),
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
+     
     [fonts.body.medium]: require("@expo-google-fonts/plus-jakarta-sans/500Medium/PlusJakartaSans_500Medium.ttf"),
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
+     
     [fonts.body.semiBold]: require("@expo-google-fonts/plus-jakarta-sans/600SemiBold/PlusJakartaSans_600SemiBold.ttf"),
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
+     
     [fonts.body.bold]: require("@expo-google-fonts/plus-jakarta-sans/700Bold/PlusJakartaSans_700Bold.ttf"),
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
+     
     [fonts.body.extraBold]: require("@expo-google-fonts/plus-jakarta-sans/800ExtraBold/PlusJakartaSans_800ExtraBold.ttf"),
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
+     
     [fonts.display.semiBold]: require("@expo-google-fonts/bricolage-grotesque/600SemiBold/BricolageGrotesque_600SemiBold.ttf"),
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
+     
     [fonts.display.bold]: require("@expo-google-fonts/bricolage-grotesque/700Bold/BricolageGrotesque_700Bold.ttf"),
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
+     
     [fonts.display.extraBold]: require("@expo-google-fonts/bricolage-grotesque/800ExtraBold/BricolageGrotesque_800ExtraBold.ttf"),
   });
 

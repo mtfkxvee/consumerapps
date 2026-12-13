@@ -4,7 +4,7 @@ import { colors } from "../../theme/colors";
 
 // Ported closely from a reference composition the user supplied (waves,
 // a dripping canopy, one continuous dashed route threading through with
-// anchor rings at the seams, plus per-screen FMCG/fashion icon clusters) —
+// anchor rings at the seams, plus per-screen FMCG icon clusters) —
 // recolored to X-SHA's own palette rather than the reference's literal hex
 // values, and using the icon shapes already designed/checked earlier in
 // illustrations.tsx and the previous pass here, rather than re-deriving new
@@ -215,12 +215,12 @@ function Plus({ x, y, size, opacity }: { x: number; y: number; size: number; opa
 
 // Per-screen thematic clusters, positioned using the reference's own zone
 // coordinates (same coordinate system) — screen 1 (toko): bag + basket,
-// screen 2 (katalog): shirt + bottle, screen 3 (pengantaran): tag + a
+// screen 2 (katalog): basket + bottle (FMCG-only app), screen 3 (pengantaran): tag + a
 // parcel-like bag standing in for the reference's ribboned box.
 const SCREEN_ICONS: { type: IconType; x: number; y: number; size: number; opacity: number; rotation?: number }[] = [
   { type: "bag", x: 145, y: 290, size: 66, opacity: 0.5, rotation: -8 },
   { type: "basket", x: 222, y: 655, size: 52, opacity: 0.4 },
-  { type: "shirt", x: 752, y: 272, size: 68, opacity: 0.5 },
+  { type: "basket", x: 752, y: 272, size: 68, opacity: 0.5 },
   { type: "bottle", x: 1151, y: 258, size: 54, opacity: 0.42, rotation: 4 },
   { type: "tag", x: 1800, y: 258, size: 56, opacity: 0.5 },
   { type: "bag", x: 1428, y: 257, size: 58, opacity: 0.4, rotation: 6 },

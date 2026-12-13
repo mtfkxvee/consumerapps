@@ -19,6 +19,7 @@ import { ProductCardSkeleton } from "../components/ProductCardSkeleton";
 import { CartButton } from "../components/CartButton";
 import { PromoBannerImage } from "../components/PromoBannerImage";
 import { OutletPicker } from "../components/OutletPicker";
+import { useOutlet } from "../state/OutletContext";
 import { Text } from "../components/Text";
 import { Pressable } from "../components/Pressable";
 import { colors, fonts, radius, spacing, typography } from "../theme/colors";
@@ -30,7 +31,7 @@ import {
   getItemGroupChildren,
   getPromoBanners,
   getPromoProducts,
-  getProducts,
+  getFmcgProducts,
 } from "../lib/api/products";
 import { getMyLoyaltyStatus } from "../lib/api/loyalty";
 import type { HomeStackParamList } from "../navigation/types";
@@ -125,8 +126,13 @@ export function HomeScreen({ navigation }: Props) {
     setSearchText("");
   };
 
+  // Promos and featured products come from the selected FMCG outlet's
+  // stock, so nothing from the fashion/furniture stores shows up here.
+  const { selectedOutlet, outletsLoading } = useOutlet();
+  const warehouse = selectedOutlet?.warehouse ?? undefined;
+
   const { data: departments, refetch: refetchDepartments } = useQuery({
-    queryKey: ["item-groups", "root"],
+    queryKey: ["item-groups", "root-fmcg"],
     queryFn: () => getItemGroupChildren(),
     staleTime: 10 * 60_000,
   });
@@ -143,8 +149,9 @@ export function HomeScreen({ navigation }: Props) {
     isError: dealsError,
     refetch: refetchDeals,
   } = useQuery({
-    queryKey: ["promo-products"],
-    queryFn: () => getPromoProducts(),
+    queryKey: ["promo-products", warehouse],
+    queryFn: () => getPromoProducts(warehouse),
+    enabled: !!warehouse,
     retry: 2,
   });
 
@@ -158,8 +165,9 @@ export function HomeScreen({ navigation }: Props) {
     isLoading: productsLoading,
     refetch: refetchProducts,
   } = useQuery({
-    queryKey: ["products", { pageSize: 6 }],
-    queryFn: () => getProducts({ page: 1, pageSize: 6 }),
+    queryKey: ["products", { pageSize: 6, warehouse }],
+    queryFn: () => getFmcgProducts({ page: 1, pageSize: 6, warehouse }),
+    enabled: !!warehouse,
   });
 
   const [refreshing, setRefreshing] = useState(false);
@@ -292,7 +300,7 @@ export function HomeScreen({ navigation }: Props) {
               <Pressable style={styles.errorBox} onPress={() => refetchDeals()}>
                 <Text style={styles.errorText}>Gagal memuat promo. Coba lagi.</Text>
               </Pressable>
-            ) : dealsLoading ? (
+            ) : dealsLoading || outletsLoading ? (
               <FlatList
                 data={[0, 1, 2, 3]}
                 horizontal
@@ -341,7 +349,7 @@ export function HomeScreen({ navigation }: Props) {
               <Text style={styles.sectionTitle}>Produk Pilihan</Text>
             </View>
             <View style={styles.grid}>
-              {productsLoading
+              {productsLoading || outletsLoading
                 ? Array.from({ length: 6 }).map((_, i) => (
                     <View key={i} style={styles.gridItem}>
                       <ProductCardSkeleton />

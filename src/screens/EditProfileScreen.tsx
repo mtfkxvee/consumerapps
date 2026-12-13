@@ -16,6 +16,7 @@ import { Text } from "../components/Text";
 import { Pressable } from "../components/Pressable";
 import { colors, fonts, radius, spacing, typography, TAB_BAR_SPACE } from "../theme/colors";
 import { useAuth } from "../state/AuthContext";
+import { usePickedLocation } from "../hooks/usePickedLocation";
 import { getMyAddress } from "../lib/api/profile";
 
 export function EditProfileScreen() {
@@ -51,9 +52,10 @@ export function EditProfileScreen() {
     (navigation.navigate as (name: string, params?: object) => void)("MapPicker", {
       initialLat: coords?.lat,
       initialLng: coords?.lng,
-      onSelect: (lat: number, lng: number) => setCoords({ lat, lng }),
+      returnTo: "EditProfile",
     });
   };
+  usePickedLocation((point) => setCoords(point));
 
   const handleSubmit = async () => {
     setError(null);

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, View } from "react-native";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
@@ -12,7 +12,7 @@ import { colors, fonts, radius, spacing, typography } from "../theme/colors";
 import { useCart } from "../state/CartContext";
 import { useOutlet } from "../state/OutletContext";
 import { useTabBarSpace } from "../hooks/useTabBarSpace";
-import { getItemGroupChildren, getProducts } from "../lib/api/products";
+import { getFmcgProducts, getItemGroupChildren } from "../lib/api/products";
 import type { CatalogStackParamList } from "../navigation/types";
 import type { ItemGroup, ProductQuery } from "../lib/types";
 
@@ -56,7 +56,7 @@ function GroupChipRow({
 
 export function CatalogScreen({ navigation, route }: Props) {
   const { add } = useCart();
-  const { selectedOutlet } = useOutlet();
+  const { selectedOutlet, outletsLoading } = useOutlet();
   const tabBarSpace = useTabBarSpace();
   const [department, setDepartment] = useState("");
   const [category, setCategory] = useState("");
@@ -65,7 +65,7 @@ export function CatalogScreen({ navigation, route }: Props) {
   const query = route.params?.q ?? "";
 
   const { data: departments } = useQuery({
-    queryKey: ["item-groups", "root"],
+    queryKey: ["item-groups", "root-fmcg"],
     queryFn: () => getItemGroupChildren(),
     staleTime: 10 * 60_000,
   });
@@ -117,9 +117,10 @@ export function CatalogScreen({ navigation, route }: Props) {
   } = useInfiniteQuery({
     queryKey: ["products-infinite", productQuery],
     initialPageParam: 1,
-    queryFn: ({ pageParam }) => getProducts({ ...productQuery, page: pageParam }),
+    queryFn: ({ pageParam }) => getFmcgProducts({ ...productQuery, page: pageParam }),
     getNextPageParam: (last, pages) =>
       pages.length * PAGE_SIZE < last.total ? pages.length + 1 : undefined,
+    enabled: !!productQuery.warehouse,
   });
 
   // The same product can land on two pages if stock shifts while scrolling.
@@ -201,7 +202,7 @@ export function CatalogScreen({ navigation, route }: Props) {
             <Text style={styles.errorText}>Gagal memuat produk. Ketuk untuk coba lagi.</Text>
           </Pressable>
         </View>
-      ) : isLoading && products.length === 0 ? (
+      ) : (isLoading || outletsLoading) && products.length === 0 ? (
         <View style={[styles.list, styles.grid]}>
           {Array.from({ length: 6 }).map((_, i) => (
             <View key={i} style={styles.gridItem}>

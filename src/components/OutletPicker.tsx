@@ -19,7 +19,7 @@ export function OutletPicker() {
       <Pressable style={styles.button} onPress={() => setOpen(true)}>
         <Ionicons name="storefront-outline" size={14} color={colors.primary} />
         <Text style={styles.buttonText} numberOfLines={1}>
-          {selectedOutlet ? selectedOutlet.name : "Semua Outlet"}
+          {selectedOutlet ? selectedOutlet.name : "Memuat outlet…"}
         </Text>
         <Ionicons name="chevron-down" size={12} color={colors.onSurfaceVariant} />
       </Pressable>
@@ -41,19 +41,6 @@ export function OutletPicker() {
               showsVerticalScrollIndicator={false}
               bounces={false}
             >
-              <Pressable
-                style={styles.option}
-                onPress={() => {
-                  setOutletCode("");
-                  setOpen(false);
-                }}
-              >
-                <Text style={[styles.optionText, outletCode === "" && styles.optionTextActive]}>
-                  Semua Outlet
-                </Text>
-                {outletCode === "" && <Ionicons name="checkmark" size={18} color={colors.primary} />}
-              </Pressable>
-
               {outlets.map((o, index) => (
                 <Pressable
                   key={o.code}

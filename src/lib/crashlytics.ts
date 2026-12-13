@@ -6,6 +6,7 @@ import {
   log as crashlyticsLog,
   recordError as crashlyticsRecordError,
   sendUnsentReports,
+  setAttribute,
   setCrashlyticsCollectionEnabled,
   setUserId as crashlyticsSetUserId,
 } from "@react-native-firebase/crashlytics";
@@ -111,6 +112,10 @@ export function installGlobalErrorHandlers(): void {
   const inst = instance();
   if (inst) {
     setCrashlyticsCollectionEnabled(inst, true);
+    // Debug/dev-client builds report too (firebase.json), on purpose — so
+    // every report is tagged with where it came from. Filter on the
+    // "build" key in the Firebase console to see production crashes only.
+    setAttribute(inst, "build", __DEV__ ? "development" : "release").catch(() => {});
     sendUnsentReports(inst);
   }
 

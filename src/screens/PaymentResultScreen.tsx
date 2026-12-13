@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Alert, StyleSheet, View } from "react-native";
 import { StackActions, useNavigation, useRoute } from "@react-navigation/native";
 import { useQueryClient } from "@tanstack/react-query";
 import { Ionicons } from "@expo/vector-icons";
@@ -10,6 +10,7 @@ import { Pressable } from "../components/Pressable";
 import { colors, fonts, radius, spacing, typography } from "../theme/colors";
 import { formatIDR } from "../lib/format";
 import { getQuotationDetail, resumePayment, verifyPayment } from "../lib/api/orders";
+import { describeError } from "../lib/api/client";
 import { successFeedback } from "../lib/haptics";
 
 type Phase = "checking" | "paid" | "pending";
@@ -62,6 +63,9 @@ export function PaymentResultScreen() {
   useEffect(() => {
     check();
     return () => {
+      // Bumping the counter (not reading a DOM ref) is what cancels a poll
+      // still in flight — the "ref changed by cleanup time" hint is moot.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
       runId.current++;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -69,9 +73,22 @@ export function PaymentResultScreen() {
 
   const payAgain = async () => {
     setRetrying(true);
-    const result = await resumePayment(orderId);
-    setRetrying(false);
-    if (!result.ok) return;
+    // resumePayment throws on no connection / server error and answers
+    // ok:false for a refusal (e.g. already paid) — both must reach the
+    // customer, and neither may leave the button spinning.
+    let result: Awaited<ReturnType<typeof resumePayment>>;
+    try {
+      result = await resumePayment(orderId);
+    } catch (error) {
+      Alert.alert("Pembayaran belum bisa dibuka", describeError(error, "Link pembayaran belum bisa dibuat. Coba lagi."));
+      return;
+    } finally {
+      setRetrying(false);
+    }
+    if (!result.ok) {
+      Alert.alert("Pembayaran belum bisa dibuka", result.message || "Link pembayaran belum bisa dibuat. Coba lagi.");
+      return;
+    }
     navigation.dispatch(StackActions.replace("PaymentWebView", { orderId, paymentUrl: result.paymentUrl }));
   };
 

@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getOutlets } from "../lib/api/outlets";
 import { getRoadDistancesKm } from "../lib/api/routing";
 import type { Outlet } from "../lib/types";
+import { isFmcgOutlet } from "../lib/fmcg";
 
 export type OutletWithDistance = Outlet & { distanceKm: number | null };
 
@@ -12,10 +13,17 @@ type OutletContextValue = {
   // Sorted nearest-first when the customer's location is known (outlets
   // without a pin, or before location resolves, keep the server's own
   // order and get `distanceKm: null`).
+  // Only the FMCG outlets (see lib/fmcg).
   outlets: OutletWithDistance[];
+  // Always an FMCG outlet once the list has loaded: the customer's own
+  // choice if it's still offered, otherwise the nearest one. Empty only
+  // while the outlet list is still loading.
   outletCode: string;
   selectedOutlet: OutletWithDistance | null;
   setOutletCode: (code: string) => void;
+  // True while the outlet list is still being fetched for the first time —
+  // product lists wait for an outlet, so they show this as loading too.
+  outletsLoading: boolean;
 };
 
 const OutletContext = createContext<OutletContextValue | null>(null);
@@ -26,7 +34,7 @@ const STORAGE_KEY = "xsha_outlet";
 // here) — picking an outlet filters the catalog/search to that outlet's
 // warehouse stock, same as the web's top-nav outlet selector.
 export function OutletProvider({ children }: { children: ReactNode }) {
-  const { data: outlets } = useQuery({
+  const { data: outlets, isLoading: outletsLoading } = useQuery({
     queryKey: ["outlets"],
     queryFn: () => getOutlets(),
     staleTime: 10 * 60_000,
@@ -99,9 +107,10 @@ export function OutletProvider({ children }: { children: ReactNode }) {
   };
 
   const value = useMemo<OutletContextValue>(() => {
-    // Only outlets linked to a warehouse can be used for stock filtering.
+    // Only FMCG outlets, and only those linked to a warehouse (needed for
+    // stock filtering).
     const withDistance: OutletWithDistance[] = (outlets ?? [])
-      .filter((o) => o.warehouse)
+      .filter((o) => o.warehouse && isFmcgOutlet(o.code))
       .map((o) => ({ ...o, distanceKm: roadDistances[o.code] ?? null }));
 
     // Nearest first once road distances have resolved; outlets without one
@@ -115,13 +124,19 @@ export function OutletProvider({ children }: { children: ReactNode }) {
         })
       : withDistance;
 
+    // There is no "all outlets" view: it would mix in the non-FMCG stores'
+    // stock. A saved choice that is no longer offered (e.g. a fashion outlet
+    // picked before the app went FMCG-only) falls back to the nearest one.
+    const selected = list.find((o) => o.code === outletCode) ?? list[0] ?? null;
+
     return {
       outlets: list,
-      outletCode,
-      selectedOutlet: list.find((o) => o.code === outletCode) ?? null,
+      outletCode: selected?.code ?? "",
+      selectedOutlet: selected,
       setOutletCode,
+      outletsLoading,
     };
-  }, [outlets, outletCode, coords, roadDistances]);
+  }, [outlets, outletCode, coords, roadDistances, outletsLoading]);
 
   return <OutletContext.Provider value={value}>{children}</OutletContext.Provider>;
 }
