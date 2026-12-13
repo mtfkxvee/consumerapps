@@ -48,6 +48,19 @@ const HEADER_GRADIENT_COLORS = [
 ] as const;
 const HEADER_GRADIENT_LOCATIONS = [0, 0.3, 0.55, 1] as const;
 
+// The photo melts into the page instead of ending on a hard edge: this
+// fade, anchored to the hero's bottom, starts just above the member card
+// (which floats over it) and finishes in the page background exactly where
+// the hero ends. Stops approximate a smoothstep, so neither end shows a band.
+const HERO_FADE_HEIGHT = 170;
+const HERO_FADE_COLORS = [
+  "rgba(248, 247, 250, 0)",
+  "rgba(248, 247, 250, 0.35)",
+  "rgba(248, 247, 250, 0.78)",
+  colors.background,
+] as const;
+const HERO_FADE_LOCATIONS = [0, 0.4, 0.7, 1] as const;
+
 const CATEGORY_ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
   FASHION: "shirt-outline",
   FOOD: "fast-food-outline",
@@ -199,11 +212,7 @@ export function HomeScreen({ navigation }: Props) {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.onPrimary} />
         }
       >
-        <ImageBackground
-          source={HEADER_IMAGE}
-          style={styles.header}
-          imageStyle={styles.headerImage}
-        >
+        <ImageBackground source={HEADER_IMAGE} style={styles.header}>
           {/* The photo shows through; only the top is tinted, fading to
               nothing by the middle, so the greeting stays readable. */}
           <LinearGradient
@@ -212,6 +221,14 @@ export function HomeScreen({ navigation }: Props) {
             start={{ x: 0.5, y: 0 }}
             end={{ x: 0.5, y: 1 }}
             style={styles.headerGradient}
+            pointerEvents="none"
+          />
+          <LinearGradient
+            colors={HERO_FADE_COLORS}
+            locations={HERO_FADE_LOCATIONS}
+            start={{ x: 0.5, y: 0 }}
+            end={{ x: 0.5, y: 1 }}
+            style={styles.heroFade}
             pointerEvents="none"
           />
 
@@ -416,17 +433,19 @@ const styles = StyleSheet.create({
     // outside its own layout (see floatingBar) — otherwise the greeting
     // would render underneath it.
     paddingTop: 62,
-    paddingBottom: spacing.lg,
-    borderBottomLeftRadius: radius.xl + 8,
-    borderBottomRightRadius: radius.xl + 8,
+    // Room under the member card for the photo to fade out (see heroFade).
+    paddingBottom: spacing.lg + 28,
     overflow: "hidden",
-  },
-  headerImage: {
-    borderBottomLeftRadius: radius.xl + 8,
-    borderBottomRightRadius: radius.xl + 8,
   },
   headerGradient: {
     ...StyleSheet.absoluteFill,
+  },
+  heroFade: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: HERO_FADE_HEIGHT,
   },
   notifButton: {
     width: 36,
@@ -487,6 +506,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.secondary,
     borderRadius: radius.lg,
     padding: spacing.md,
+    // Floats over the fade between photo and page.
+    shadowColor: colors.primary,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.25,
+    shadowRadius: 12,
+    elevation: 6,
   },
   pointsLabel: {
     color: colors.white,
@@ -498,7 +523,9 @@ const styles = StyleSheet.create({
   },
   pointsValue: { color: colors.white, fontSize: 15, fontFamily: fonts.body.extraBold },
   pointsSubtext: { color: colors.white, fontSize: 11, opacity: 0.85, marginTop: 2 },
-  body: { backgroundColor: colors.background, paddingTop: spacing.lg },
+  // The hero already ends in this background, so only a little padding is
+  // needed to keep Kategori close to the card.
+  body: { backgroundColor: colors.background, paddingTop: spacing.xs },
   section: { marginBottom: spacing.lg },
   sectionHeader: {
     paddingHorizontal: spacing.md,
