@@ -6,6 +6,7 @@ import type { MaterialTopTabBarProps } from "@react-navigation/material-top-tabs
 import { Text } from "../components/Text";
 import { Pressable } from "../components/Pressable";
 import { colors, fonts, radius, spacing } from "../theme/colors";
+import { useKeyboard } from "../hooks/useKeyboard";
 
 const ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
   HomeTab: "home",
@@ -40,6 +41,11 @@ export function FloatingTabBar({ state, navigation }: MaterialTopTabBarProps) {
       bounciness: 6,
     }).start();
   }, [slide, state.index]);
+
+  // Out of the way while typing: on Android the window shrinks for the
+  // keyboard, which would lift this bar on top of the form being filled in.
+  const keyboard = useKeyboard();
+  if (keyboard.visible) return null;
 
   return (
     <View style={[styles.wrap, { bottom: Math.max(insets.bottom, spacing.sm) + spacing.xs }]}>
