@@ -5,7 +5,6 @@ import {
   ImageBackground,
   RefreshControl,
   StyleSheet,
-  TextInput,
   View,
   useWindowDimensions,
 } from "react-native";
@@ -81,12 +80,11 @@ export function HomeScreen({ navigation }: Props) {
   const { user, isLoggedIn } = useAuth();
   const unreadNotifications = useUnreadNotifications();
   const tabBarSpace = useTabBarSpace();
-  const [searchText, setSearchText] = useState("");
 
   // The floating search/cart/notification bar starts transparent over the
   // hero photo, then fades to a solid pill once you scroll past it — track
   // scroll position for the animated background and a discrete threshold
-  // for icon/text colors (which Animated can't tween on a plain TextInput).
+  // for icon/text colors (which Animated can't tween on plain Text).
   const scrollY = useRef(new Animated.Value(0)).current;
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
@@ -127,17 +125,8 @@ export function HomeScreen({ navigation }: Props) {
       params: { ruleId: b.id, title: b.title },
     });
 
-  // Typing happens right here on Beranda — only submitting (pressing
-  // enter/search on the keyboard) hands off to the Search tab, passing the
-  // typed text along as its initial query.
-  const submitSearch = () => {
-    const q = searchText.trim();
-    const parentNavigate = navigation.getParent()?.navigate as
-      | ((name: string, params?: object) => void)
-      | undefined;
-    parentNavigate?.("SearchTab", { screen: "Search", params: q ? { q } : undefined });
-    setSearchText("");
-  };
+  // Tapping the bar opens the full-screen search with the field focused.
+  const openSearch = () => (navigation.navigate as (name: string) => void)("SearchOverlay");
 
   // Promos and featured products come from the selected FMCG outlet's
   // stock, so nothing from the fashion/furniture stores shows up here.
@@ -390,16 +379,20 @@ export function HomeScreen({ navigation }: Props) {
 
       <View style={styles.floatingBar} pointerEvents="box-none">
         <Animated.View style={[styles.searchBar, searchBarAnimatedStyle]}>
-          <Ionicons name="search" size={16} color={scrolled ? colors.onSurfaceVariant : colors.onPrimary} />
-          <TextInput
-            style={[styles.searchInput, { color: scrolled ? colors.onSurface : colors.onPrimary }]}
-            value={searchText}
-            onChangeText={setSearchText}
-            onSubmitEditing={submitSearch}
-            returnKeyType="search"
-            placeholder="Cari produk halal favorit kamu..."
-            placeholderTextColor={scrolled ? colors.onSurfaceVariant : colors.primaryFixed}
-          />
+          <Pressable
+            style={styles.searchBarButton}
+            onPress={openSearch}
+            accessibilityRole="search"
+            accessibilityLabel="Cari produk"
+          >
+            <Ionicons name="search" size={16} color={scrolled ? colors.onSurfaceVariant : colors.onPrimary} />
+            <Text
+              style={[styles.searchInput, { color: scrolled ? colors.onSurfaceVariant : colors.primaryFixed }]}
+              numberOfLines={1}
+            >
+              Cari produk halal favorit kamu...
+            </Text>
+          </Pressable>
         </Animated.View>
         <Pressable
           style={[styles.notifButton, scrolled ? styles.notifButtonDark : styles.notifButtonLight]}
@@ -486,18 +479,22 @@ const styles = StyleSheet.create({
   },
   searchBar: {
     flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
     backgroundColor: colors.surface,
     borderRadius: radius.full,
-    paddingHorizontal: spacing.md,
     height: 46,
     shadowColor: colors.primary,
     shadowOpacity: 0.08,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 2 },
     elevation: 2,
+  },
+  // The whole pill is the touch target.
+  searchBarButton: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
   },
   searchInput: { flex: 1, color: colors.onSurface, fontSize: 13 },
   pointsBanner: {

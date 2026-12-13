@@ -220,6 +220,16 @@ export function RootNavigator() {
           options={{ presentation: "modal" }}
         />
         <RootStack.Screen
+          name="SearchOverlay"
+          component={SearchScreen}
+          options={{ animation: "fade_from_bottom", animationDuration: 220 }}
+        />
+        <RootStack.Screen
+          name="ProductDetail"
+          component={ProductDetailScreen}
+          options={{ animation: "slide_from_right" }}
+        />
+        <RootStack.Screen
           name="MemberBarcode"
           component={MemberBarcodeScreen}
           options={{ presentation: "modal" }}

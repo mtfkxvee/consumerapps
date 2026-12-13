@@ -83,7 +83,14 @@ export function FloatingTabBar({ state, navigation }: MaterialTopTabBarProps) {
                 target: route.key,
                 canPreventDefault: true,
               });
-              if (!focused && !event.defaultPrevented) navigation.navigate(route.name);
+              if (event.defaultPrevented) return;
+              // Cari opens the full-screen search on top of everything, with
+              // the field focused, rather than a tab you then have to tap into.
+              if (route.name === "SearchTab") {
+                (navigation.navigate as (name: string) => void)("SearchOverlay");
+                return;
+              }
+              if (!focused) navigation.navigate(route.name);
             };
 
             return (

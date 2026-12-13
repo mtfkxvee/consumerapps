@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Modal, RefreshControl, StyleSheet, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import type { NativeStackScreenProps } from "@react-navigation/native-stack";
+import { useNavigation, useRoute, type ParamListBase } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Screen } from "../components/Screen";
 import { ProductCard } from "../components/ProductCard";
 import { ProductCardSkeleton } from "../components/ProductCardSkeleton";
@@ -15,7 +17,6 @@ import { useOutlet } from "../state/OutletContext";
 import { useTabBarSpace } from "../hooks/useTabBarSpace";
 import { getFmcgProducts, getItemGroupChildren } from "../lib/api/products";
 import { addSearchTerm, clearSearchHistory, getSearchHistory, removeSearchTerm } from "../lib/searchHistory";
-import type { SearchStackParamList } from "../navigation/types";
 import type { ProductQuery } from "../lib/types";
 
 const PAGE_SIZE = 20;
@@ -38,13 +39,25 @@ const SORT_OPTIONS = [
   { label: "Termahal", value: "price_desc" as const },
 ];
 
-type Props = NativeStackScreenProps<SearchStackParamList, "Search">;
+// How long typing has to pause before the results refresh.
+const SEARCH_DEBOUNCE_MS = 300;
 
-export function SearchScreen({ navigation, route }: Props) {
+// Shown two ways: full-screen over everything as "SearchOverlay" (what
+// Beranda's search bar and the tab bar's Cari button open), and as the
+// Search tab itself if reached by swiping between tabs.
+export function SearchScreen() {
+  const navigation = useNavigation<NativeStackNavigationProp<ParamListBase>>();
+  const route = useRoute();
+  const params = route.params as { q?: string } | undefined;
+  const isOverlay = route.name === "SearchOverlay";
+  const insets = useSafeAreaInsets();
   const { add } = useCart();
   const { selectedOutlet, outletsLoading } = useOutlet();
   const tabBarSpace = useTabBarSpace();
-  const [query, setQuery] = useState(route.params?.q ?? "");
+  const inputRef = useRef<TextInput>(null);
+  const [query, setQuery] = useState(params?.q ?? "");
+  // What the results are actually fetched for — trails `query` while typing.
+  const [searchTerm, setSearchTerm] = useState(query);
   const [department, setDepartment] = useState("");
   const [sort, setSort] = useState<ProductQuery["sort"]>("relevance");
   const [filterOpen, setFilterOpen] = useState(false);
@@ -54,20 +67,48 @@ export function SearchScreen({ navigation, route }: Props) {
     getSearchHistory().then(setHistory);
   }, []);
 
+  useEffect(() => {
+    if (query === searchTerm) return;
+    const timer = setTimeout(() => setSearchTerm(query), SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [query, searchTerm]);
+
+  // Full-screen: the keyboard comes up as soon as the screen has faded in
+  // (opening it mid-animation makes the transition stutter on Android).
+  useEffect(() => {
+    if (!isOverlay) return;
+    let focused = false;
+    const focus = () => {
+      if (focused) return;
+      focused = true;
+      inputRef.current?.focus();
+    };
+    const unsubscribe = navigation.addListener("transitionEnd", (e) => {
+      if (!e.data.closing) focus();
+    });
+    const fallback = setTimeout(focus, 450);
+    return () => {
+      unsubscribe();
+      clearTimeout(fallback);
+    };
+  }, [isOverlay, navigation]);
+
   // The Search tab stays mounted once visited, so arriving here again from
   // Beranda's search bar (a new navigation with a different `q`) wouldn't
   // otherwise update anything — this re-syncs the query whenever `q` itself
   // actually changes, and still saves it to history like a normal search.
   useEffect(() => {
-    if (route.params?.q !== undefined) {
-      setQuery(route.params.q);
-      if (route.params.q.trim()) addSearchTerm(route.params.q.trim()).then(setHistory);
+    if (params?.q !== undefined) {
+      setQuery(params.q);
+      setSearchTerm(params.q);
+      if (params.q.trim()) addSearchTerm(params.q.trim()).then(setHistory);
     }
-     
-  }, [route.params?.q]);
+  }, [params?.q]);
 
+  // Submitting (or tapping a history chip) searches right away, no debounce.
   const runSearch = (term: string) => {
     setQuery(term);
+    setSearchTerm(term);
     const trimmed = term.trim();
     if (trimmed) addSearchTerm(trimmed).then(setHistory);
   };
@@ -80,13 +121,13 @@ export function SearchScreen({ navigation, route }: Props) {
 
   const productQuery: ProductQuery = useMemo(
     () => ({
-      search: query || undefined,
+      search: searchTerm.trim() || undefined,
       itemGroup: department || undefined,
       warehouse: selectedOutlet?.warehouse ?? undefined,
       sort,
       pageSize: PAGE_SIZE,
     }),
-    [query, department, selectedOutlet, sort],
+    [searchTerm, department, selectedOutlet, sort],
   );
 
   const {
@@ -104,7 +145,7 @@ export function SearchScreen({ navigation, route }: Props) {
     queryFn: ({ pageParam }) => getFmcgProducts({ ...productQuery, page: pageParam }),
     getNextPageParam: (last, pages) =>
       pages.length * PAGE_SIZE < last.total ? pages.length + 1 : undefined,
-    enabled: !!productQuery.warehouse && (query.length > 0 || department.length > 0),
+    enabled: !!productQuery.warehouse && (searchTerm.trim().length > 0 || department.length > 0),
   });
 
   // The same product can land on two pages if stock shifts while scrolling.
@@ -114,34 +155,64 @@ export function SearchScreen({ navigation, route }: Props) {
       .flatMap((p) => p.products)
       .filter((p) => (seen.has(p.id) ? false : (seen.add(p.id), true)));
   }, [data]);
-  const isBrowsing = query.length > 0 || department.length > 0;
+  const isBrowsing = searchTerm.trim().length > 0 || department.length > 0;
+  const listBottomSpace = isOverlay ? insets.bottom + spacing.lg : tabBarSpace;
   const activeFilterCount = (department ? 1 : 0) + (sort !== "relevance" ? 1 : 0);
 
   return (
     <Screen>
       <View style={styles.header}>
         <View style={styles.headerRow}>
-          <View style={[styles.searchRow, { flex: 1 }]}>
-            <Ionicons name="search" size={16} color={colors.onSurfaceVariant} />
+          {isOverlay && (
+            <Pressable
+              style={styles.backButton}
+              onPress={() => navigation.goBack()}
+              accessibilityRole="button"
+              accessibilityLabel="Tutup pencarian"
+            >
+              <Ionicons name="arrow-back" size={22} color={colors.onSurface} />
+            </Pressable>
+          )}
+          <Pressable style={[styles.searchRow, { flex: 1 }]} onPress={() => inputRef.current?.focus()}>
+            <Ionicons name="search" size={18} color={colors.onSurfaceVariant} />
             <TextInput
+              ref={inputRef}
               style={styles.searchInput}
               placeholder="Cari yang kamu butuhkan..."
               placeholderTextColor={colors.onSurfaceVariant}
               value={query}
-              autoFocus
+              autoFocus={!isOverlay}
+              autoCorrect={false}
               returnKeyType="search"
-              onChangeText={(t) => {
-                setQuery(t);
-              }}
+              onChangeText={setQuery}
               onSubmitEditing={() => runSearch(query)}
             />
-            <Pressable onPress={() => setFilterOpen(true)} hitSlop={8}>
+            {query.length > 0 && (
+              <Pressable
+                style={styles.iconButton}
+                onPress={() => {
+                  setQuery("");
+                  setSearchTerm("");
+                  inputRef.current?.focus();
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="Hapus teks pencarian"
+              >
+                <Ionicons name="close-circle" size={18} color={colors.onSurfaceVariant} />
+              </Pressable>
+            )}
+            <Pressable
+              style={styles.iconButton}
+              onPress={() => setFilterOpen(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Filter pencarian"
+            >
               <View>
                 <Ionicons name="options-outline" size={18} color={colors.primary} />
                 {activeFilterCount > 0 && <View style={styles.filterBadge} />}
               </View>
             </Pressable>
-          </View>
+          </Pressable>
           <CartButton />
         </View>
       </View>
@@ -166,7 +237,9 @@ export function SearchScreen({ navigation, route }: Props) {
         key="grid"
         numColumns={2}
         keyExtractor={(p) => p.id}
-        contentContainerStyle={[styles.list, { paddingBottom: tabBarSpace }]}
+        contentContainerStyle={[styles.list, { paddingBottom: listBottomSpace }]}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         columnWrapperStyle={{ gap: spacing.sm }}
         ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}
         onEndReachedThreshold={0.6}
@@ -253,6 +326,7 @@ export function SearchScreen({ navigation, route }: Props) {
                 <Pressable
                   onPress={() => {
                     setQuery("");
+                    setSearchTerm("");
                     setDepartment("");
                     setSort("relevance");
                   }}
@@ -358,10 +432,13 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
     backgroundColor: colors.surfaceContainerLow,
     borderRadius: radius.full,
-    paddingHorizontal: spacing.md,
-    height: 46,
+    paddingLeft: spacing.md,
+    paddingRight: spacing.xs,
+    height: 48,
   },
-  searchInput: { flex: 1, color: colors.onSurface, fontSize: 14 },
+  searchInput: { flex: 1, height: "100%", color: colors.onSurface, fontSize: 15 },
+  backButton: { width: 40, height: 48, alignItems: "center", justifyContent: "center", marginLeft: -spacing.xs },
+  iconButton: { width: 36, height: 44, alignItems: "center", justifyContent: "center" },
   filterBadge: {
     position: "absolute",
     top: -2,

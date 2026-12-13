@@ -53,6 +53,11 @@ export type RootStackParamList = {
     returnTo: "Checkout" | "EditProfile";
   };
   MemberBarcode: undefined;
+  // Full-screen search over everything (tab bar included), opened from
+  // Beranda's search bar and the tab bar's Cari button.
+  SearchOverlay: { q?: string } | undefined;
+  // Product detail opened from SearchOverlay (the tabs each have their own).
+  ProductDetail: { id: string };
   EditProfile: { pickedLocation?: PickedLocation } | undefined;
   Settings: undefined;
   Orders: undefined;
