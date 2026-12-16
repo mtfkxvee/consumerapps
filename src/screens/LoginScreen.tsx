@@ -4,6 +4,7 @@ import {
   Animated,
   Image,
   PanResponder,
+  Linking,
   ScrollView,
   StyleSheet,
   TextInput,
@@ -19,6 +20,7 @@ import { useAuth } from "../state/AuthContext";
 import { useTabBarSpace } from "../hooks/useTabBarSpace";
 import { useKeyboard } from "../hooks/useKeyboard";
 import { tapFeedback } from "../lib/haptics";
+import { WHATSAPP_NUMBER } from "../lib/mock-data";
 
 const HERO_IMAGE = require("../../assets/login-hero.jpg");
 
@@ -39,7 +41,6 @@ export function LoginScreen() {
   const [usr, setUsr] = useState("");
   const [pwd, setPwd] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(true);
   const [focused, setFocused] = useState<"usr" | "pwd" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -156,7 +157,18 @@ export function LoginScreen() {
     if (!res.ok) setError(res.message);
   };
 
-  const notAvailable = () => setError("Fitur ini belum tersedia di X-SHA.");
+  // There's no self-service reset for customers yet: hand off to customer
+  // service on WhatsApp (same as the app's other "Hubungi Kami" paths), with
+  // whatever email was typed already in the message.
+  const forgotPassword = () => {
+    const email = usr.trim();
+    const message = email
+      ? `Halo X-SHA, saya lupa kata sandi akun saya (${email}). Mohon bantuannya untuk reset.`
+      : "Halo X-SHA, saya lupa kata sandi akun saya. Mohon bantuannya untuk reset.";
+    Linking.openURL(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`).catch(() =>
+      setError("WhatsApp tidak bisa dibuka. Hubungi kami di WhatsApp " + WHATSAPP_NUMBER + "."),
+    );
+  };
 
   return (
     <View style={styles.root} onLayout={onRootLayout}>
@@ -287,19 +299,10 @@ export function LoginScreen() {
               </Pressable>
             </Pressable>
 
+            {/* The session is always remembered (the token stays in secure
+                storage until "Keluar"), so there's no "Ingat saya" choice. */}
             <View style={styles.optionsRow}>
-              <Pressable
-                style={styles.rememberRow}
-                onPress={() => setRememberMe((r) => !r)}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: rememberMe }}
-              >
-                <View style={[styles.checkbox, rememberMe && styles.checkboxChecked]}>
-                  {rememberMe && <Ionicons name="checkmark" size={14} color={colors.onPrimary} />}
-                </View>
-                <Text style={styles.rememberText}>Ingat saya</Text>
-              </Pressable>
-              <Pressable style={styles.linkButton} onPress={notAvailable} accessibilityRole="link">
+              <Pressable style={styles.linkButton} onPress={forgotPassword} accessibilityRole="link">
                 <Text style={styles.linkText}>Lupa Kata Sandi?</Text>
               </Pressable>
             </View>
@@ -415,28 +418,10 @@ const styles = StyleSheet.create({
   inlineButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   optionsRow: {
     flexDirection: "row",
-    justifyContent: "space-between",
+    justifyContent: "flex-end",
     alignItems: "center",
     marginBottom: spacing.xs,
   },
-  rememberRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    minHeight: TOUCH,
-    paddingRight: spacing.md,
-  },
-  checkbox: {
-    width: 22,
-    height: 22,
-    borderRadius: 6,
-    borderWidth: 1.5,
-    borderColor: colors.outline,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  checkboxChecked: { backgroundColor: colors.primary, borderColor: colors.primary },
-  rememberText: { fontSize: 14, color: colors.onSurfaceVariant },
   linkButton: { minHeight: TOUCH, justifyContent: "center", paddingLeft: spacing.md },
   linkText: { fontSize: 14, fontFamily: fonts.body.bold, color: colors.secondary },
   errorBox: {
