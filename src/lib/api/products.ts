@@ -1,6 +1,6 @@
 import { apiRequest, isApiConfigured, isNetworkError, resolveImageUrl } from "./client";
 import { mockItemGroups, mockPromoBanners, mockPromoProducts, mockProducts } from "../mock-data";
-import { isFmcgItemGroup } from "../fmcg";
+import { FMCG_ITEM_GROUPS, isFmcgItemGroup } from "../fmcg";
 import type {
   ItemGroup,
   Product,
@@ -20,6 +20,11 @@ function withResolvedImage<T extends { image: string }>(item: T): T {
 // Lists stay disabled until an outlet is known; this also covers a manual
 // refetch (pull-to-refresh) that runs regardless of `enabled`.
 export const EMPTY_PAGE: ProductPage = { products: [], total: 0 };
+
+// Asks the server to keep only items under the FMCG Item Group roots.
+// Servers without scope support ignore the param, so the warehouse gate
+// above stays the fallback.
+const FMCG_SCOPE = FMCG_ITEM_GROUPS.join(",");
 
 export async function getFmcgProducts(query: ProductQuery): Promise<ProductPage> {
   if (isApiConfigured() && !query.warehouse) return EMPTY_PAGE;
@@ -49,6 +54,7 @@ export async function getProducts(query: ProductQuery): Promise<ProductPage> {
       itemGroup: query.itemGroup,
       itemGroupIsGroup: query.itemGroupIsGroup ? "1" : undefined,
       warehouse: query.warehouse,
+      scope: FMCG_SCOPE,
       sort: query.sort,
       page: String(query.page ?? 1),
       pageSize: String(query.pageSize ?? 12),
@@ -83,7 +89,7 @@ export async function getPromoProducts(warehouse?: string): Promise<PromoProduct
   // Same rule as getFmcgProducts: never the all-stores promo list.
   if (!warehouse) return [];
   const products = await apiRequest<PromoProduct[]>("/api/mobile/promo-products", {
-    params: { warehouse },
+    params: { warehouse, scope: FMCG_SCOPE },
   });
   return products.map(withResolvedImage);
 }
@@ -112,7 +118,9 @@ export async function checkStock(itemCodes: string[], warehouse: string): Promis
 
 export async function getPromoBanners(): Promise<PromoBanner[]> {
   if (!isApiConfigured()) return mockPromoBanners;
-  const banners = await apiRequest<PromoBanner[]>("/api/mobile/promo-banners");
+  const banners = await apiRequest<PromoBanner[]>("/api/mobile/promo-banners", {
+    params: { scope: FMCG_SCOPE },
+  });
   return banners.map(withResolvedImage);
 }
 
@@ -125,7 +133,7 @@ export async function getPromoRuleProducts(
   if (!isApiConfigured()) return null;
   try {
     const result = await apiRequest<PromoRuleProducts>("/api/mobile/promo-rule-products", {
-      params: { ruleId, warehouse },
+      params: { ruleId, warehouse, scope: FMCG_SCOPE },
     });
     return { ...result, products: result.products.map(withResolvedImage) };
   } catch {
