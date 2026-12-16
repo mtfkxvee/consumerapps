@@ -23,13 +23,15 @@ import { tapFeedback } from "../lib/haptics";
 import { WHATSAPP_NUMBER } from "../lib/mock-data";
 
 const HERO_IMAGE = require("../../assets/login-hero.jpg");
+const LOGO_MARK = require("../../assets/logo-mark.png");
 
 // The grab handle strip at the top of the sheet — big enough to hit with a
 // thumb, and what stays visible above the tab bar when the sheet is lowered.
 const HANDLE_HEIGHT = 32;
 // The sheet never climbs past this far below the top (status bar + brand),
-// so the hero and "X-SHA" stay visible; while typing it may go higher.
-const MIN_TOP_GAP = 96;
+// so the logo badge and "X-SHA" stay visible; while typing it may go higher.
+const BADGE_SIZE = 76;
+const MIN_TOP_GAP = spacing.md + BADGE_SIZE + 34 + spacing.sm;
 const MIN_TOP_GAP_TYPING = spacing.md;
 
 export function LoginScreen() {
@@ -183,7 +185,17 @@ export function LoginScreen() {
       >
         <Image source={HERO_IMAGE} style={styles.heroImage} resizeMode="cover" />
         <View style={styles.heroOverlay} />
-        <Text style={[styles.heroBrand, { top: insets.top + spacing.md }]}>X-SHA</Text>
+        <View style={[styles.brand, { top: insets.top + spacing.md }]}>
+          <View style={styles.brandBadge}>
+            <Image
+              source={LOGO_MARK}
+              style={styles.brandLogo}
+              resizeMode="contain"
+              accessibilityIgnoresInvertColors
+            />
+          </View>
+          <Text style={styles.heroBrand}>X-SHA</Text>
+        </View>
       </Pressable>
 
       {rootHeight > 0 && (
@@ -366,9 +378,23 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
     opacity: 0.12,
   },
+  brand: { position: "absolute", left: 0, right: 0, alignItems: "center" },
+  brandBadge: {
+    width: BADGE_SIZE,
+    height: BADGE_SIZE,
+    borderRadius: BADGE_SIZE / 2,
+    backgroundColor: colors.white,
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#000",
+    shadowOpacity: 0.25,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 8,
+  },
+  brandLogo: { width: 56, height: 22 },
   heroBrand: {
-    position: "absolute",
-    alignSelf: "center",
+    marginTop: spacing.xs,
     color: colors.white,
     fontSize: 26,
     fontFamily: fonts.display.extraBold,
